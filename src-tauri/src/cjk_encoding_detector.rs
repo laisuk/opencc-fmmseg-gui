@@ -45,7 +45,6 @@ const MIN_LEGACY_CONFIDENCE: f32 = 0.20;
 const MIN_LEGACY_MARGIN: f32 = 0.05;
 
 const STATE_START: usize = 0;
-#[allow(dead_code)]
 const STATE_ERROR: usize = 1;
 const STATE_ITS_ME: usize = 2;
 
@@ -63,6 +62,8 @@ pub enum EncodingKind {
     Utf16LeBom,
     Utf16Be,
     Utf16BeBom,
+    Utf32LeBom,
+    Utf32BeBom,
     Big5,
     Gb18030,
     ShiftJis,
@@ -80,6 +81,8 @@ impl EncodingKind {
             Self::Utf16LeBom => "UTF-16 LE BOM",
             Self::Utf16Be => "UTF-16 BE",
             Self::Utf16BeBom => "UTF-16 BE BOM",
+            Self::Utf32LeBom => "UTF-32 LE BOM",
+            Self::Utf32BeBom => "UTF-32 BE BOM",
             Self::Big5 => "Big5",
             Self::Gb18030 => "GB18030",
             Self::ShiftJis => "Shift-JIS",
@@ -97,6 +100,8 @@ impl EncodingKind {
                 | Self::Utf16LeBom
                 | Self::Utf16Be
                 | Self::Utf16BeBom
+                | Self::Utf32LeBom
+                | Self::Utf32BeBom
         )
     }
 }
@@ -148,7 +153,7 @@ impl core::fmt::Display for DetectionResult {
 /// Detect an encoding from a byte slice.
 ///
 /// Detection order:
-/// BOM -> ASCII -> strict UTF-8 -> BOM-less UTF-16 heuristic ->
+/// UTF-32/UTF-8/UTF-16 BOM -> BOM-less UTF-16 heuristic -> ASCII/strict UTF-8 ->
 /// Big5/GB18030/Shift-JIS statistical fallback -> Unknown.
 ///
 /// This function allocates nothing and performs no I/O.
@@ -157,7 +162,13 @@ pub fn detect(data: &[u8]) -> DetectionResult {
         return unknown();
     }
 
-    // 1. BOM.
+    // 1. BOM (UTF-32 must precede UTF-16).
+    if data.starts_with(&[0xFF, 0xFE, 0x00, 0x00]) {
+        return DetectionResult::new(EncodingKind::Utf32LeBom, 4, 1.0);
+    }
+    if data.starts_with(&[0x00, 0x00, 0xFE, 0xFF]) {
+        return DetectionResult::new(EncodingKind::Utf32BeBom, 4, 1.0);
+    }
     if data.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return DetectionResult::new(EncodingKind::Utf8Bom, 3, 1.0);
     }
@@ -168,17 +179,17 @@ pub fn detect(data: &[u8]) -> DetectionResult {
         return DetectionResult::new(EncodingKind::Utf16BeBom, 2, 1.0);
     }
 
-    // 2-3. Strict UTF-8, with ASCII classified in the same pass.
-    if let Some(encoding) = classify_utf8(data) {
-        return DetectionResult::new(encoding, 0, 1.0);
-    }
-
-    // 4. BOM-less UTF-16.
+    // 2. BOM-less UTF-16, before ASCII/UTF-8 (NUL is valid UTF-8).
     if looks_like_utf16_le(data) {
         return DetectionResult::new(EncodingKind::Utf16Le, 0, 0.90);
     }
     if looks_like_utf16_be(data) {
         return DetectionResult::new(EncodingKind::Utf16Be, 0, 0.90);
+    }
+
+    // 3. Strict UTF-8, with ASCII classified in the same pass.
+    if let Some(encoding) = classify_utf8(data) {
+        return DetectionResult::new(encoding, 0, 1.0);
     }
 
     // 5. CJK legacy fallback.
@@ -324,11 +335,15 @@ fn looks_like_utf16_be(data: &[u8]) -> bool {
 fn detect_cjk_legacy(data: &[u8]) -> DetectionResult {
     let sample_len = data.len().min(MAX_LEGACY_SAMPLE_SIZE);
     let sample = &data[..sample_len];
+    let sample_clipped = sample_len < data.len();
 
     let candidates = [
-        (EncodingKind::Big5, probe_big5(sample)),
-        (EncodingKind::Gb18030, probe_gb18030(sample)),
-        (EncodingKind::ShiftJis, probe_shift_jis(sample)),
+        (EncodingKind::Big5, probe_big5(sample, sample_clipped)),
+        (EncodingKind::Gb18030, probe_gb18030(sample, sample_clipped)),
+        (
+            EncodingKind::ShiftJis,
+            probe_shift_jis(sample, sample_clipped),
+        ),
     ];
 
     let mut best = candidates[0];
@@ -350,7 +365,7 @@ fn detect_cjk_legacy(data: &[u8]) -> DetectionResult {
     DetectionResult::new(best.0, 0, best.1)
 }
 
-fn probe_big5(data: &[u8]) -> f32 {
+fn probe_big5(data: &[u8], sample_clipped: bool) -> f32 {
     let mut state_machine = CodingStateMachine::new(
         &BIG5_CLASS_TABLE,
         5,
@@ -361,11 +376,14 @@ fn probe_big5(data: &[u8]) -> f32 {
     let mut distribution =
         DistributionAnalysis::new(&BIG5_FREQUENT_BITS, 5376, 0.75, get_big5_order);
 
-    feed_prober(data, &mut state_machine, &mut distribution);
-    distribution.confidence()
+    if feed_prober(data, sample_clipped, &mut state_machine, &mut distribution).is_some() {
+        distribution.confidence()
+    } else {
+        0.01
+    }
 }
 
-fn probe_gb18030(data: &[u8]) -> f32 {
+fn probe_gb18030(data: &[u8], sample_clipped: bool) -> f32 {
     let mut state_machine = CodingStateMachine::new(
         &GB18030_CLASS_TABLE,
         7,
@@ -376,11 +394,15 @@ fn probe_gb18030(data: &[u8]) -> f32 {
     let mut distribution =
         DistributionAnalysis::new(&GB2312_FREQUENT_BITS, 3760, 0.90, get_gb2312_order);
 
-    feed_prober(data, &mut state_machine, &mut distribution);
-    distribution.confidence()
+    // A four-byte signature does not change the existing distribution score.
+    if feed_prober(data, sample_clipped, &mut state_machine, &mut distribution).is_some() {
+        distribution.confidence()
+    } else {
+        0.01
+    }
 }
 
-fn probe_shift_jis(data: &[u8]) -> f32 {
+fn probe_shift_jis(data: &[u8], sample_clipped: bool) -> f32 {
     let mut state_machine = CodingStateMachine::new(
         &SHIFT_JIS_CLASS_TABLE,
         6,
@@ -392,53 +414,161 @@ fn probe_shift_jis(data: &[u8]) -> f32 {
         DistributionAnalysis::new(&JIS_FREQUENT_BITS, 4368, 3.0, get_shift_jis_order);
     let mut context = JapaneseContextAnalysis::new();
 
-    for (i, &byte) in data.iter().enumerate() {
+    let mut i = 0;
+    while i < data.len() {
+        let byte = data[i];
+        if state_machine.current_state == STATE_START && is_cp932_extension_lead(byte) {
+            if i + 1 == data.len() {
+                if !sample_clipped {
+                    return 0.01;
+                }
+                break;
+            }
+            if !is_assigned_cp932_extension(byte, data[i + 1]) {
+                return 0.01;
+            }
+            // Extensions are outside the JIS model and break hiragana context.
+            context.handle_non_hiragana();
+            i += 2;
+            continue;
+        }
         let state = state_machine.next_state(byte);
-
+        if state == STATE_ERROR {
+            return 0.01;
+        }
         if state == STATE_ITS_ME {
             break;
         }
-
-        if state != STATE_START {
-            continue;
+        if state == STATE_START {
+            let char_len = state_machine.current_char_len;
+            if char_len == 2 && i > 0 {
+                context.handle_one_char(data[i - 1], byte);
+                distribution.handle_one_char(data[i - 1], byte);
+            } else {
+                context.handle_non_hiragana();
+            }
         }
-
-        let char_len = state_machine.current_char_len;
-        if char_len == 2 && i + 1 >= char_len {
-            let char_start = i + 1 - char_len;
-            let first = data[char_start];
-            let second = data[char_start + 1];
-            context.handle_one_char(first, second);
-            distribution.handle_one_char(first, second);
-        } else {
-            context.handle_non_hiragana();
-        }
+        i += 1;
     }
-
+    if !valid_final_state(state_machine.current_state, sample_clipped) {
+        return 0.01;
+    }
     context.confidence().max(distribution.confidence())
+}
+
+/// A partial character is allowed only at an artificial sample boundary.
+fn valid_final_state(state: usize, sample_clipped: bool) -> bool {
+    state != STATE_ERROR && (sample_clipped || state == STATE_START || state == STATE_ITS_ME)
 }
 
 fn feed_prober(
     data: &[u8],
+    sample_clipped: bool,
     state_machine: &mut CodingStateMachine<'_>,
     distribution: &mut DistributionAnalysis<'_>,
-) {
+) -> Option<usize> {
+    let mut four_byte_signatures = 0;
     for (i, &byte) in data.iter().enumerate() {
         let state = state_machine.next_state(byte);
-
-        if state == STATE_ITS_ME {
-            break;
+        if state == STATE_ERROR {
+            return None;
         }
-
-        if state != STATE_START {
+        // Only the GB18030 table reaches ITS_ME, after a four-byte sequence.
+        if state == STATE_ITS_ME {
+            let sequence = &data[i - 3..=i];
+            let pointer = (sequence[0] - 0x81) as usize * 12_600
+                + (sequence[1] - 0x30) as usize * 1_260
+                + (sequence[2] - 0x81) as usize * 10
+                + (sequence[3] - 0x30) as usize;
+            // The byte pattern also matches unassigned pointers. Use the same
+            // assigned ranges as the GB18030 decoder.
+            if !matches!(pointer, 0..=39_419 | 189_000..=1_237_575) {
+                return None;
+            }
+            four_byte_signatures += 1;
+            state_machine.current_state = STATE_START;
+            state_machine.current_char_len = 0;
             continue;
         }
-
-        if state_machine.current_char_len == 2 && i > 0 {
-            distribution.handle_one_char(data[i - 1], data[i]);
+        if state == STATE_START && state_machine.current_char_len == 2 && i > 0 {
+            distribution.handle_one_char(data[i - 1], byte);
         }
     }
+    valid_final_state(state_machine.current_state, sample_clipped).then_some(four_byte_signatures)
 }
+
+fn is_cp932_extension_lead(lead: u8) -> bool {
+    matches!(lead, 0x87 | 0xED | 0xEE | 0xF0..=0xFC)
+}
+
+/// Checks assigned extension pairs using a static snapshot of the JS decoder.
+fn is_assigned_cp932_extension(lead: u8, trail: u8) -> bool {
+    if !(0x40..=0xFC).contains(&trail) || trail == 0x7F {
+        return false;
+    }
+    let row = match lead {
+        0x87 => 0,
+        0xED => 1,
+        0xEE => 2,
+        0xF0..=0xFC => (lead - 0xF0) as usize + 3,
+        _ => return false,
+    };
+    let bit = (trail - 0x40) as usize;
+    CP932_EXTENSION_BITS[row][bit / 32] & (1u32 << (bit % 32)) != 0
+}
+
+// Generated using Node.js 22 TextDecoder("shift_jis", { fatal: true }).
+// 16 lead rows, 189 trail positions each; 384 bytes, no runtime allocation.
+const CP932_EXTENSION_BITS: [[u32; 6]; 16] = [
+    [
+        0xbfffffff, 0x403fffff, 0x1fffffff, 0x00000000, 0x00000000, 0x00000000,
+    ], // 0x87
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xED
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fff9fff,
+    ], // 0xEE
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF0
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF1
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF2
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF3
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF4
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF5
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF6
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF7
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF8
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xF9
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xFA
+    [
+        0xffffffff, 0x7fffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0x1fffffff,
+    ], // 0xFB
+    [
+        0x00000fff, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    ], // 0xFC
+];
 
 type OrderGetter = fn(u8, u8) -> i32;
 
@@ -999,17 +1129,14 @@ mod tests {
 
     #[test]
     fn detects_utf16le_without_bom() {
-        // Repeated U+00E9 (é). Using plain ASCII letters here would also be
-        // valid UTF-8/ASCII bytes because NUL is an ASCII byte, and detection
-        // intentionally checks ASCII/UTF-8 before the BOM-less UTF-16 heuristic.
+        // Repeated U+00E9 (é).
         let data = [0xE9, 0x00, 0xE9, 0x00, 0xE9, 0x00, 0xE9, 0x00];
         assert_eq!(detect(&data).encoding, EncodingKind::Utf16Le);
     }
 
     #[test]
     fn detects_utf16be_without_bom() {
-        // Repeated U+00E9 (é); see the LE test above for why ASCII letters
-        // are not a suitable fixture for this detector's ordering.
+        // Repeated U+00E9 (é).
         let data = [0x00, 0xE9, 0x00, 0xE9, 0x00, 0xE9, 0x00, 0xE9];
         assert_eq!(detect(&data).encoding, EncodingKind::Utf16Be);
     }
@@ -1071,5 +1198,102 @@ mod tests {
         let result = detect_range(data, 2, 6).unwrap();
         assert_eq!(result.encoding, EncodingKind::Utf8Bom);
         assert!(detect_range(data, usize::MAX, 1).is_none());
+    }
+    #[test]
+    fn detects_ascii_heavy_utf16_and_utf32_boms() {
+        assert_eq!(detect(b"a\0b\0c\0").encoding, EncodingKind::Utf16Le);
+        assert_eq!(detect(b"\0a\0b\0c").encoding, EncodingKind::Utf16Be);
+        assert_eq!(
+            detect(&[0xff, 0xfe, 0, 0]).encoding,
+            EncodingKind::Utf32LeBom
+        );
+        assert_eq!(detect(&[0, 0, 0xfe, 0xff]).bom_size, 4);
+    }
+
+    #[test]
+    fn rejects_invalid_and_incomplete_legacy_sequences() {
+        for (probe, lead) in [
+            (probe_big5 as fn(&[u8], bool) -> f32, 0xa4),
+            (probe_gb18030, 0xd6),
+            (probe_shift_jis, 0x82),
+        ] {
+            assert_eq!(probe(&[lead], false), 0.01);
+            assert_eq!(probe(&[lead, 0xff], true), 0.01);
+        }
+        assert!(!valid_final_state(3, false));
+        assert!(valid_final_state(3, true));
+        assert!(!valid_final_state(STATE_ERROR, true));
+    }
+
+    const GB_FOUR_BYTE: [u8; 4] = [0x90, 0x30, 0x81, 0x30];
+
+    fn gb_sample(data: &[u8]) -> Option<(usize, f32)> {
+        let count = data.len().min(MAX_LEGACY_SAMPLE_SIZE);
+        let mut machine = CodingStateMachine::new(
+            &GB18030_CLASS_TABLE,
+            7,
+            &GB18030_STATE_TABLE,
+            &GB18030_CHAR_LEN_TABLE,
+        );
+        let mut distribution =
+            DistributionAnalysis::new(&GB2312_FREQUENT_BITS, 3760, 0.90, get_gb2312_order);
+        let signatures = feed_prober(
+            &data[..count],
+            count < data.len(),
+            &mut machine,
+            &mut distribution,
+        )?;
+        Some((signatures, distribution.confidence()))
+    }
+
+    #[test]
+    fn gb18030_resumes_after_four_byte_signatures() {
+        assert_eq!(gb_sample(&GB_FOUR_BYTE.repeat(2)), Some((2, 0.01)));
+        let pairs = [0xd6, 0xd0, 0xce, 0xc4].repeat(8);
+        let confidence = probe_gb18030(&pairs, false);
+        assert!(confidence >= MIN_LEGACY_CONFIDENCE);
+        let mixed = [&GB_FOUR_BYTE[..], &pairs, &GB_FOUR_BYTE, &pairs].concat();
+        assert_eq!(gb_sample(&mixed), Some((2, confidence)));
+        assert_eq!(detect(&mixed).encoding, EncodingKind::Gb18030);
+        for invalid in [
+            [0x81, 0x30, 0x80, 0x30],
+            [0x84, 0x31, 0xa5, 0x30],
+            [0xfe, 0x39, 0xfe, 0x39],
+        ] {
+            assert_eq!(gb_sample(&[GB_FOUR_BYTE, invalid].concat()), None);
+        }
+        assert_eq!(gb_sample(&[&mixed[..], &[0xff]].concat()), None);
+    }
+
+    #[test]
+    fn gb18030_distinguishes_clipped_samples_from_eof() {
+        for prefix_len in 1..4 {
+            let mut data = vec![b'a'; MAX_LEGACY_SAMPLE_SIZE - prefix_len];
+            data[..4].copy_from_slice(&GB_FOUR_BYTE);
+            data.extend_from_slice(&GB_FOUR_BYTE[..prefix_len]);
+            assert_eq!(gb_sample(&data), None);
+            data.extend_from_slice(&GB_FOUR_BYTE[prefix_len..]);
+            assert_eq!(gb_sample(&data), Some((1, 0.01)));
+            data[MAX_LEGACY_SAMPLE_SIZE - 1] = 0xff;
+            assert_eq!(gb_sample(&data), None);
+        }
+    }
+
+    #[test]
+    fn cp932_extensions_and_sample_boundary() {
+        assert!(is_assigned_cp932_extension(0x87, 0x40));
+        assert!(is_assigned_cp932_extension(0xfa, 0x40));
+        assert!(!is_assigned_cp932_extension(0xfc, 0xfc));
+        assert!(!is_assigned_cp932_extension(0x87, 0x7f));
+        let mut text = vec![0x82, 0xb1, 0x82, 0xea, 0x82, 0xcd, 0x82, 0xc5, 0x82, 0xb7].repeat(20);
+        let baseline = probe_shift_jis(&text, false);
+        assert!(baseline > 0.20);
+        text.extend_from_slice(&[0x87, 0x40]);
+        assert_eq!(probe_shift_jis(&text, false), baseline);
+        text.push(0xfa);
+        assert_eq!(probe_shift_jis(&text, false), 0.01);
+        assert_eq!(probe_shift_jis(&text, true), baseline);
+        text.push(0x7f);
+        assert_eq!(probe_shift_jis(&text, true), 0.01);
     }
 }

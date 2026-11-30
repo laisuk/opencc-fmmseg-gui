@@ -426,6 +426,10 @@ async fn open_path_to_editor(
     Ok((path_str, contents))
 }
 
+/// Decodes text using the specified encoding kind and BOM size.
+///
+/// Malformed input is decoded lossily. Unknown encodings fall back
+/// to lossy UTF-8 decoding of the original input.
 fn decode_text_as_kind(
     data: &[u8],
     encoding: cjk_encoding_detector::EncodingKind,
@@ -442,34 +446,34 @@ fn decode_text_as_kind(
         }
 
         EncodingKind::Utf16Le | EncodingKind::Utf16LeBom => {
-            let (text, _, _) = UTF_16LE.decode(bytes);
-            text.into_owned()
+            UTF_16LE.decode_without_bom_handling(bytes).0.into_owned()
         }
 
         EncodingKind::Utf16Be | EncodingKind::Utf16BeBom => {
-            let (text, _, _) = UTF_16BE.decode(bytes);
-            text.into_owned()
+            UTF_16BE.decode_without_bom_handling(bytes).0.into_owned()
         }
 
-        EncodingKind::Big5 => {
-            let (text, _, _) = BIG5.decode(bytes);
-            text.into_owned()
-        }
+        EncodingKind::Utf32LeBom => decode_utf32_lossy(bytes, true),
 
-        EncodingKind::Gb18030 => {
-            let (text, _, _) = GB18030.decode(bytes);
-            text.into_owned()
-        }
+        EncodingKind::Utf32BeBom => decode_utf32_lossy(bytes, false),
 
-        EncodingKind::ShiftJis => {
-            let (text, _, _) = SHIFT_JIS.decode(bytes);
-            text.into_owned()
-        }
+        EncodingKind::Big5 => BIG5.decode_without_bom_handling(bytes).0.into_owned(),
+
+        EncodingKind::Gb18030 => GB18030.decode_without_bom_handling(bytes).0.into_owned(),
+
+        EncodingKind::ShiftJis => SHIFT_JIS.decode_without_bom_handling(bytes).0.into_owned(),
 
         EncodingKind::Unknown => String::from_utf8_lossy(data).into_owned(),
     }
 }
 
+/// Decodes text using automatic encoding detection or an explicitly
+/// selected encoding.
+///
+/// Matching BOMs are removed before decoding. Explicit UTF-32
+/// selections also support input without a BOM.
+///
+/// Returns an error if the requested encoding is unsupported.
 fn decode_text_with_encoding(data: &[u8], encoding: &str) -> Result<String, String> {
     use cjk_encoding_detector::{detect, EncodingKind};
 
@@ -501,9 +505,81 @@ fn decode_text_with_encoding(data: &[u8], encoding: &str) -> Result<String, Stri
             usize::from(data.starts_with(&[0xFE, 0xFF])) * 2,
         )),
 
+        "utf-32le" => Ok(decode_text_as_kind(
+            data,
+            EncodingKind::Utf32LeBom,
+            usize::from(data.starts_with(&[0xFF, 0xFE, 0x00, 0x00])) * 4,
+        )),
+
+        "utf-32be" => Ok(decode_text_as_kind(
+            data,
+            EncodingKind::Utf32BeBom,
+            usize::from(data.starts_with(&[0x00, 0x00, 0xFE, 0xFF])) * 4,
+        )),
+
         "shift_jis" => Ok(decode_text_as_kind(data, EncodingKind::ShiftJis, 0)),
 
         _ => Err(format!("Unsupported encoding: {encoding}")),
+    }
+}
+
+/// Decodes UTF-32 bytes using the specified byte order.
+///
+/// Invalid Unicode scalar values and incomplete trailing code units
+/// are replaced with U+FFFD, consistent with lossy UTF-8 decoding.
+///
+/// The input must not include the byte order mark (BOM).
+fn decode_utf32_lossy(bytes: &[u8], little_endian: bool) -> String {
+    let mut text = String::with_capacity(bytes.len());
+    let mut chunks = bytes.chunks_exact(4);
+
+    for chunk in &mut chunks {
+        let unit = [chunk[0], chunk[1], chunk[2], chunk[3]];
+
+        let code_point = if little_endian {
+            u32::from_le_bytes(unit)
+        } else {
+            u32::from_be_bytes(unit)
+        };
+
+        text.push(char::from_u32(code_point).unwrap_or(char::REPLACEMENT_CHARACTER));
+    }
+
+    if !chunks.remainder().is_empty() {
+        text.push(char::REPLACEMENT_CHARACTER);
+    }
+
+    text
+}
+
+#[cfg(test)]
+mod text_decoding_tests {
+    use super::decode_text_with_encoding;
+
+    #[test]
+    fn decodes_utf32_in_both_byte_orders() {
+        for (encoding, bom, encode) in [
+            (
+                "utf-32le",
+                [0xff, 0xfe, 0, 0],
+                u32::to_le_bytes as fn(u32) -> [u8; 4],
+            ),
+            ("utf-32be", [0, 0, 0xfe, 0xff], u32::to_be_bytes),
+        ] {
+            let mut data = bom.to_vec();
+            for unit in [0x4e2d, 0x1f600, 0xd800, 0x110000] {
+                data.extend(encode(unit));
+            }
+            data.push(0);
+
+            let expected = "中😀\u{fffd}\u{fffd}\u{fffd}";
+            assert_eq!(decode_text_with_encoding(&data, "auto").unwrap(), expected);
+            assert_eq!(decode_text_with_encoding(&data, encoding).unwrap(), expected);
+            assert_eq!(
+                decode_text_with_encoding(&data[4..], encoding).unwrap(),
+                expected
+            );
+        }
     }
 }
 
