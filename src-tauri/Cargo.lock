@@ -701,7 +701,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.3",
+ "syn 2.0.117",
 ]
 
 [[package]]
@@ -2670,8 +2670,8 @@ dependencies = [
 
 [[package]]
 name = "opencc-fmmseg"
-version = "0.13.2"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#3ad9d3c592b3a41bfb092ca247270f0af4e9108b"
+version = "0.13.3"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#c302e5042a7862e46c9bfb7c2a8f20b1016fadfa"
 dependencies = [
  "rayon",
  "rayon-core",
@@ -2683,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "opencc-fmmseg-gui"
-version = "0.13.2"
+version = "0.13.3"
 dependencies = [
  "crc32fast",
  "encoding_rs",
@@ -2805,7 +2805,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 [[package]]
 name = "pdfium-helper"
 version = "0.1.8"
-source = "git+https://github.com/laisuk/pdfium-helper#1e3cf0aaea590b4c8bfc726946ca48c16aec27db"
+source = "git+https://github.com/laisuk/pdfium-helper#c5c74e38a0e231f29a6265182a5ba6a9ea6aeeb9"
 dependencies = [
  "anyhow",
  "libloading 0.8.9",
