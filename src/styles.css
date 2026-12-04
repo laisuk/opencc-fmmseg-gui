@@ -776,6 +776,24 @@ textarea {
     display: none !important;
 }
 
+#editor-right .cm-reading-mode .cm-content {
+    padding: 12px 0;
+    line-height: 1.75;
+    font-family: var(--editor-font, var(--font-ui)), sans-serif;
+}
+
+#editor-right .cm-reading-mode .cm-line {
+    padding-inline: 16px;
+}
+
+.cm-reading-mode .cm-scroller {
+    overscroll-behavior: contain;
+}
+
+.cm-reading-mode .cm-cursorLayer {
+    display: none;
+}
+
 /* Avoid excessive spacing at container boundaries. */
 .source-preview-content > :first-child {
     margin-top: 0;

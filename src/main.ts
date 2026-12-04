@@ -7,7 +7,7 @@ import {EditorState} from "@codemirror/state";
 import {EditorView} from "@codemirror/view";
 
 import {createCompareFeature} from "./features/compare";
-import {createMarkdownPreviewFeature} from "./features/markdownPreview";
+import {createMarkdownPreviewFeature, destinationMode} from "./features/markdownPreview";
 import {mustGetEl} from "./dom/refs";
 import {
     clearEditor,
@@ -167,7 +167,7 @@ function createApp() {
             hasSelection(editorLeft) ? getSelectedText(editorLeft) : getEditorText(editorLeft),
         getDestText: () => getEditorText(editorRight),
         isEnabled: () => cbCompare.checked,
-        dispatchToDest: (spec) => editorRight.dispatch(spec),
+        dispatchToDest: (spec) => preview.dispatchToDestination(spec),
     });
 
     const preview = createMarkdownPreviewFeature({
@@ -175,7 +175,8 @@ function createApp() {
         previewHost: sourcePreviewHost,
         editorHost: editorRightHost,
 
-        getSourceText: () => getEditorText(editorLeft),
+        getSourceDocument: () => editorLeft.state.doc,
+        getDestinationEditor: () => editorRight,
 
         isMarkdown: () => isMarkdownFile(currentOpenFilename),
 
@@ -190,8 +191,6 @@ function createApp() {
         },
 
         onOpenLink: (url) => openUrl(url),
-
-        onClose: () => editorRight.requestMeasure(),
     });
 
     function createEditors() {
@@ -215,12 +214,14 @@ function createApp() {
             state: EditorState.create({
                 doc: "",
                 extensions: [
-                    basicSetup,
                     EditorView.lineWrapping,
-                    EditorState.readOnly.of(true),
-                    EditorView.editable.of(false),
-                    EditorView.contentAttributes.of({tabindex: "-1"}),
-                    compare.compareField,
+                    destinationMode.of([
+                        basicSetup,
+                        EditorState.readOnly.of(true),
+                        EditorView.editable.of(false),
+                        EditorView.contentAttributes.of({tabindex: "-1"}),
+                        compare.compareField,
+                    ]),
                 ],
             }),
             parent: editorRightHost,

@@ -1,6 +1,9 @@
 // src/features/markdownPreview.ts
-// On-demand source preview, independent of the destination CodeMirror document.
+// On-demand source preview in the destination pane.
 
+import {Compartment, EditorState, type Text, type TransactionSpec} from "@codemirror/state";
+import {EditorView} from "@codemirror/view";
+import {minimalSetup} from "codemirror";
 import MarkdownIt from "markdown-it";
 import bookOpenSvg from "../assets/icons/book_open.svg?raw";
 import arrowSyncSvg from "../assets/icons/sync_circle.svg?raw";
@@ -15,7 +18,21 @@ export type MarkdownPreviewFeature = {
     markDirty: () => void;
     /** Return whether the preview is visible, including when stale. */
     isActive: () => boolean;
+    /** Apply destination effects even while the view is showing the source. */
+    dispatchToDestination: (spec: TransactionSpec) => void;
 };
+
+/** Holds the destination extensions that are replaced in the reading state. */
+export const destinationMode = new Compartment();
+
+const readingMode = [
+    minimalSetup,
+    EditorState.readOnly.of(true),
+    EditorState.changeFilter.of(() => false),
+    EditorView.editable.of(false),
+    EditorView.contentAttributes.of({tabindex: "0", "aria-readonly": "true"}),
+    EditorView.editorAttributes.of({class: "cm-reading-mode"}),
+];
 
 /** Off = editor visible; active = current preview; dirty = stale preview. */
 type PreviewState = "off" | "active" | "dirty";
@@ -32,22 +49,22 @@ export type MarkdownPreviewOptions = {
     button: HTMLButtonElement;
     previewHost: HTMLElement;
     editorHost: HTMLElement;
-    /** Return the entire source document, not just its selection. */
-    getSourceText: () => string;
+    getDestinationEditor: () => EditorView;
+    /** Return the immutable source snapshot, including text outside the viewport. */
+    getSourceDocument: () => Text;
     getLabels: () => MarkdownPreviewLabels;
     /** Optional format selector; defaults to Markdown when omitted. */
     isMarkdown?: () => boolean;
     /** Optional handler for explicitly clicked HTTP(S) or mailto links. */
     onOpenLink?: (url: string) => void | Promise<void>;
-    /** Called after restoring the editor, e.g. to request a CM measurement. */
-    onClose?: () => void;
 };
 
 /**
  * Create an independent, manually refreshed source preview.
  *
- * The destination editor is hidden, never replaced or mutated. Its document,
- * selection, undo history and compare decorations remain intact.
+ * Markdown hides the destination view. Plain text reuses it with a temporary
+ * state, so the destination document, selection, history and compare state
+ * remain available for restoration.
  *
  * State transitions:
  * - off -> active: render and show the source.
@@ -64,6 +81,8 @@ export type MarkdownPreviewOptions = {
 export function createMarkdownPreviewFeature(opts: MarkdownPreviewOptions): MarkdownPreviewFeature {
     const {button, previewHost, editorHost} = opts;
     let state: PreviewState = "off";
+    let destinationState: EditorState | undefined;
+    let destinationScroll: ReturnType<EditorView["scrollSnapshot"]> | undefined;
 
     const markdown = new MarkdownIt({
         html: false,
@@ -111,23 +130,45 @@ export function createMarkdownPreviewFeature(opts: MarkdownPreviewOptions): Mark
         button.dataset.state = state;
         // Only trusted, build-time SVG assets are inserted into the button.
         button.innerHTML = state === "dirty" ? arrowSyncSvg : bookOpenSvg;
-        button.setAttribute("aria-controls", previewHost.id);
+        button.setAttribute("aria-controls", destinationState ? editorHost.id : previewHost.id);
         button.setAttribute("aria-expanded", String(state !== "off"));
         refreshLabels();
     }
 
+    function restoreDestination(): void {
+        if (!destinationState) return;
+        const editor = opts.getDestinationEditor();
+        editor.setState(destinationState);
+        destinationState = undefined;
+        if (destinationScroll) editor.dispatch({effects: destinationScroll});
+    }
+
     /** Render only on explicit open or refresh, then commit the new state. */
     function render(): void {
-        const text = opts.getSourceText();
+        const editor = opts.getDestinationEditor();
+        const source = opts.getSourceDocument();
         const isMarkdown = opts.isMarkdown?.() ?? true;
+        if (state === "off") destinationScroll = editor.scrollSnapshot();
+
         if (isMarkdown) {
-            previewHost.innerHTML = markdown.render(text);
+            restoreDestination();
+            previewHost.innerHTML = markdown.render(source.toString());
+            editorHost.hidden = true;
+            previewHost.hidden = false;
         } else {
-            previewHost.textContent = text;
+            previewHost.hidden = true;
+            previewHost.replaceChildren();
+            editorHost.hidden = false;
+            // Reconfigure a fork of the destination state. CodeMirror can
+            // insert the source's Text tree directly, without serializing it.
+            destinationState ??= editor.state;
+            editor.setState(destinationState.update({
+                changes: {from: 0, to: destinationState.doc.length, insert: source},
+                selection: {anchor: 0},
+                effects: destinationMode.reconfigure(readingMode),
+            }).state);
+            editor.dispatch({effects: EditorView.scrollIntoView(0, {y: "start"})});
         }
-        previewHost.classList.toggle("plain-text-preview", !isMarkdown);
-        editorHost.hidden = true;
-        previewHost.hidden = false;
         state = "active";
         updateButton();
     }
@@ -138,9 +179,11 @@ export function createMarkdownPreviewFeature(opts: MarkdownPreviewOptions): Mark
         previewHost.hidden = true;
         previewHost.replaceChildren();
         editorHost.hidden = false;
+        restoreDestination();
+        destinationScroll = undefined;
         state = "off";
         updateButton();
-        opts.onClose?.();
+        opts.getDestinationEditor().requestMeasure();
     }
 
     /** Dispatch the toolbar action according to the current state. */
@@ -164,10 +207,20 @@ export function createMarkdownPreviewFeature(opts: MarkdownPreviewOptions): Mark
         return state !== "off";
     }
 
+    function dispatchToDestination(spec: TransactionSpec): void {
+        if (!destinationState) {
+            opts.getDestinationEditor().dispatch(spec);
+            return;
+        }
+        const update = destinationState.update(spec);
+        destinationState = update.state;
+        destinationScroll = destinationScroll?.map(update.changes);
+    }
+
     // Initialize the toolbar and host visibility without reading the source.
     previewHost.hidden = true;
     editorHost.hidden = false;
     updateButton();
 
-    return {toggle, close, markDirty, isActive};
+    return {toggle, close, markDirty, isActive, dispatchToDestination};
 }
