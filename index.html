@@ -224,7 +224,12 @@
                     <!-- RIGHT PANEL -->
                     <div class="editor-panel editor-right" id="panel-right">
                         <div class="panel-body">
-                            <div id="editor-right" class="cm-host" aria-label="Converted result editor"></div>
+                            <div id="editor-right"
+                                 class="cm-host"
+                                 aria-label="Converted result editor"></div>
+                            <div id="source-preview-content"
+                                 class="source-preview-content"
+                                 hidden></div>
                         </div>
 
                         <div class="panel-info">
@@ -239,6 +244,13 @@
                         </div>
 
                         <div class="panel-actions">
+                            <button id="source-preview"
+                                    class="btn-icon-only"
+                                    type="button"
+                                    data-state="off"
+                                    title="Source Preview"
+                                    aria-label="Source Preview">
+                            </button>
                             <div class="panel-actions-left">
                                 <button id="detofu"
                                         class="btn-icon-only"

@@ -7,6 +7,7 @@ import {EditorState} from "@codemirror/state";
 import {EditorView} from "@codemirror/view";
 
 import {createCompareFeature} from "./features/compare";
+import {createMarkdownPreviewFeature} from "./features/markdownPreview";
 import {mustGetEl} from "./dom/refs";
 import {
     clearEditor,
@@ -87,6 +88,7 @@ function createApp() {
 
     const editorLeftHost = mustGetEl<HTMLElement>("editor-left");
     const editorRightHost = mustGetEl<HTMLElement>("editor-right");
+    const sourcePreviewHost = mustGetEl<HTMLElement>("source-preview-content");
 
     const cbCompare = mustGetEl<HTMLInputElement>("compare-toggle");
 
@@ -123,6 +125,7 @@ function createApp() {
     const btnCurrentFile = mustGetEl<HTMLButtonElement>("current-file");
     const fileEncodingMenu = mustGetEl<HTMLElement>("file-encoding-menu");
     const btnValidateDestinationDialogQuotes = mustGetEl<HTMLButtonElement>("validate-destination-dialog-quotes");
+    const btnSourcePreview = mustGetEl<HTMLButtonElement>("source-preview");
     const btnDeTofu = mustGetEl<HTMLButtonElement>("detofu");
     const btnClearSource = mustGetEl<HTMLButtonElement>("clear-source");
     const btnClearDestination = mustGetEl<HTMLButtonElement>("clear-destination");
@@ -155,12 +158,40 @@ function createApp() {
 
     let currentOpenFilename = "";
 
+    function isMarkdownFile(path: string): boolean {
+        return /\.(md|markdown)$/i.test(path);
+    }
+
     const compare = createCompareFeature({
         getSourceText: () =>
             hasSelection(editorLeft) ? getSelectedText(editorLeft) : getEditorText(editorLeft),
         getDestText: () => getEditorText(editorRight),
         isEnabled: () => cbCompare.checked,
         dispatchToDest: (spec) => editorRight.dispatch(spec),
+    });
+
+    const preview = createMarkdownPreviewFeature({
+        button: btnSourcePreview,
+        previewHost: sourcePreviewHost,
+        editorHost: editorRightHost,
+
+        getSourceText: () => getEditorText(editorLeft),
+
+        isMarkdown: () => isMarkdownFile(currentOpenFilename),
+
+        getLabels: () => {
+            const {buttons} = getLocale();
+
+            return {
+                open: buttons.sourcePreviewTitle,
+                close: buttons.sourcePreviewCloseTitle,
+                refresh: buttons.sourcePreviewRefreshTitle,
+            };
+        },
+
+        onOpenLink: (url) => openUrl(url),
+
+        onClose: () => editorRight.requestMeasure(),
     });
 
     function createEditors() {
@@ -173,6 +204,7 @@ function createApp() {
                     EditorView.updateListener.of((update) => {
                         if (!update.docChanged) return;
                         setCharCountFast(update.state.doc.length);
+                        preview.markDirty();
                     }),
                 ],
             }),
@@ -326,6 +358,10 @@ function createApp() {
     }
 
     function setCurrentOpenFile(path: string) {
+        if (isMarkdownFile(currentOpenFilename) !== isMarkdownFile(path)) {
+            preview.markDirty();
+        }
+
         if (!path || isOpenXmlOrPdf(path)) {
             currentOpenFilename = "";
             btnCurrentFile.textContent = "";
@@ -410,6 +446,7 @@ function createApp() {
     }
 
     async function handleCopy() {
+        preview.close();
         const text = getEditorText(editorRight);
         const runtimes = getLocale().runtime;
 
@@ -471,9 +508,9 @@ function createApp() {
 
         try {
             const appSettings = getAppSettings();
-            const content = getEditorText(
-                appSettings.saveTarget === "source" ? editorLeft : editorRight,
-            );
+            const saveSource = appSettings.saveTarget === "source";
+            if (!saveSource) preview.close();
+            const content = getEditorText(saveSource ? editorLeft : editorRight);
 
             const target =
                 appSettings.saveTarget.charAt(0).toUpperCase() +
@@ -491,6 +528,7 @@ function createApp() {
     }
 
     async function handleConvert() {
+        preview.close();
         const runtimes = getLocale().runtime;
 
         try {
@@ -507,6 +545,8 @@ function createApp() {
                 punctuation,
             });
 
+            // The user can reopen the preview while the conversion is running.
+            preview.close();
             compare.clear();
             setEditorText(editorRight, result);
             if (cbCompare.checked) {
@@ -532,6 +572,7 @@ function createApp() {
     }
 
     async function handleReflow() {
+        preview.close();
         const runtimes = getLocale().runtime;
 
         try {
@@ -555,6 +596,7 @@ function createApp() {
                 customHeadingRegex,
             });
 
+            preview.close();
             compare.clear();
             setEditorText(editorRight, result);
             lblOutput.innerText = lblInput.innerText;
@@ -618,6 +660,7 @@ function createApp() {
     }
 
     async function handleNormDialogQuotes() {
+        preview.close();
         const runtimes = getLocale().runtime;
 
         try {
@@ -634,6 +677,7 @@ function createApp() {
                 text,
             });
 
+            preview.close();
             compare.clear();
             setEditorText(editorRight, result);
 
@@ -724,6 +768,7 @@ function createApp() {
     }
 
     async function handleDeTofu() {
+        preview.close();
         const runtimes = getLocale().runtime;
 
         try {
@@ -743,6 +788,7 @@ function createApp() {
                 level: appSettings.deTofuLevel,
             });
 
+            preview.close();
             compare.clear();
 
             if (after === before) {
@@ -779,6 +825,7 @@ function createApp() {
     }
 
     function handleClearDestination() {
+        preview.close();
         compare.clear();
         if (!clearEditor(editorRight)) return;
         lblOutput.innerText = "";
@@ -1054,13 +1101,16 @@ function createApp() {
             handleValidateDialogQuotes(getInputText, editorLeft)
         );
 
-        btnValidateDestinationDialogQuotes.addEventListener("click", () =>
-            handleValidateDialogQuotes(getOutputText, editorRight)
-        );
+        btnValidateDestinationDialogQuotes.addEventListener("click", () => {
+            preview.close();
+            return handleValidateDialogQuotes(getOutputText, editorRight);
+        });
+        btnSourcePreview.addEventListener("click", preview.toggle);
         btnDeTofu.addEventListener("click", handleDeTofu);   // ⭐ NEW
         btnClearSource.addEventListener("click", handleClearSource);
         btnClearDestination.addEventListener("click", handleClearDestination);
         cbCompare.addEventListener("change", () => {
+            preview.close();
             compare.clear();
 
             const runtimes = getLocale().runtime;
@@ -1105,6 +1155,7 @@ function createApp() {
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
                 fileEncodingMenu.hidden = true;
+                preview.close();
             }
         });
     }

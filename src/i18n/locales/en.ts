@@ -38,6 +38,10 @@ export const en = {
         normDialogQuotesTitle: "Normalize CJK dialog quotes",
         validateDialogQuotesTitle: "Validate CJK dialog quotes",
 
+        sourcePreviewTitle: "Source Preview",
+        sourcePreviewCloseTitle: "Close Source Preview",
+        sourcePreviewRefreshTitle: "Refresh Source Preview",
+
         detofuText: "豆",
         detofuTitle: "Replace tofu-risk characters and highlight the replacements",
 

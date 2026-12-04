@@ -45,6 +45,10 @@ export const zhHans = {
         // Text is not needed for SVG icon
         validateDialogQuotesTitle: "检查 CJK 对话引号 (Dialog Quotes)",
 
+        sourcePreviewTitle: "原文预览",
+        sourcePreviewCloseTitle: "关闭原文预览",
+        sourcePreviewRefreshTitle: "刷新原文预览",
+
         // DeTofu
         detofuText: "豆",
         detofuTitle: "替换豆腐风险字符，并标示所有替换位置 (Tofu block replacement)",

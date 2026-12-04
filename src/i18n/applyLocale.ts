@@ -65,6 +65,20 @@ export function applyLocale(): void {
     const btnValidateDestinationDialogQuotes = mustGetEl<HTMLButtonElement>("validate-destination-dialog-quotes");
     btnValidateDestinationDialogQuotes.title = s.buttons.validateDialogQuotesTitle;
 
+    // ---------- Source Preview ----------
+    const btnSourcePreview =
+        mustGetEl<HTMLButtonElement>("source-preview");
+
+    const previewTitle =
+        btnSourcePreview.dataset.state === "dirty"
+            ? s.buttons.sourcePreviewRefreshTitle
+            : btnSourcePreview.dataset.state === "active"
+                ? s.buttons.sourcePreviewCloseTitle
+                : s.buttons.sourcePreviewTitle;
+
+    btnSourcePreview.title = previewTitle;
+    btnSourcePreview.setAttribute("aria-label", previewTitle);
+
     // ---------- DeTofu ----------
     const btnDeTofu = mustGetEl<HTMLButtonElement>("detofu");
     btnDeTofu.textContent = s.buttons.detofuText;
