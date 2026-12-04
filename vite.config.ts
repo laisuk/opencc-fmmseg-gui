@@ -29,7 +29,8 @@ export default defineConfig(async () => ({
     },
     build: {
         minify: "esbuild" as const,
-        sourcemap: false
+        sourcemap: false,
+        chunkSizeWarningLimit: 750,
     },
     optimizeDeps: {
         include: [

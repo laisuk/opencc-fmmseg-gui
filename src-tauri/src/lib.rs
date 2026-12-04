@@ -190,7 +190,7 @@ async fn open_file(
     ignore_untrusted_pdf_text: bool,
 ) -> Result<(String, String), String> {
     let Some(file_handle) = AsyncFileDialog::new()
-        .add_filter("Text Files", &["txt", "md"])
+        .add_filter("Text Files", &["txt", "md", "markdown"])
         .add_filter("Subtitles Files", &["srt", "vtt", "ass", "ttml2", "xml"])
         .add_filter("Word Documents", &["docx", "odt"])
         .add_filter("Epub Files", &["epub"])
