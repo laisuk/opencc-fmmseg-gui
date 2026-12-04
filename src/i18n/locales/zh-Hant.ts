@@ -94,6 +94,7 @@ export const zhHant = {
         overwriteOutput: "覆寫現有輸出檔案（批次模式）",
         autoDetectCjkEncoding: "自動偵測純文字的舊式 CJK 編碼（批次模式）",
         enableEditorLog: "啟用編輯器記錄",
+        preserveMarkdownLineBreaks: "保留單一換行（Markdown）",
         uiLanguage: "UI Language（介面語言）",
         uiLanguageEnglish: "English",
         uiLanguageHans: "簡體中文",

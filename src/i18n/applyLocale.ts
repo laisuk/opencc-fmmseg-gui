@@ -144,6 +144,7 @@ export function applyLocale(): void {
     mustGetEl<HTMLElement>("overwrite-output-text").textContent = s.settings.overwriteOutput;
     mustGetEl<HTMLElement>("auto-detect-cjk-encoding-text").textContent = s.settings.autoDetectCjkEncoding;
     mustGetEl<HTMLElement>("enable-editor-log-text").textContent = s.settings.enableEditorLog;
+    mustGetEl<HTMLElement>("preserve-markdown-line-breaks-text").textContent = s.settings.preserveMarkdownLineBreaks;
 
     mustGetEl<HTMLElement>("rb-st-text").textContent = s.config.s2t;
     mustGetEl<HTMLElement>("rb-ts-text").textContent = s.config.t2s;

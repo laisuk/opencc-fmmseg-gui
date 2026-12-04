@@ -16,6 +16,8 @@ export type MarkdownPreviewFeature = {
     close: () => void;
     /** Mark a visible preview stale without reading or rendering the source. */
     markDirty: () => void;
+    /** Update Markdown soft-break rendering and invalidate its visible snapshot. */
+    setPreserveLineBreaks: (preserveLineBreaks: boolean) => void;
     /** Return whether the preview is visible, including when stale. */
     isActive: () => boolean;
     /** Apply destination effects even while the view is showing the source. */
@@ -53,6 +55,7 @@ export type MarkdownPreviewOptions = {
     /** Return the immutable source snapshot, including text outside the viewport. */
     getSourceDocument: () => Text;
     getLabels: () => MarkdownPreviewLabels;
+    preserveLineBreaks: boolean;
     /** Optional format selector; defaults to Markdown when omitted. */
     isMarkdown?: () => boolean;
     /** Optional handler for explicitly clicked HTTP(S) or mailto links. */
@@ -88,6 +91,7 @@ export function createMarkdownPreviewFeature(opts: MarkdownPreviewOptions): Mark
         html: false,
         linkify: false,
         typographer: false,
+        breaks: opts.preserveLineBreaks,
     });
 
     // Render image descriptions as text, avoiding automatic network requests
@@ -202,6 +206,12 @@ export function createMarkdownPreviewFeature(opts: MarkdownPreviewOptions): Mark
         updateButton();
     }
 
+    function setPreserveLineBreaks(preserveLineBreaks: boolean): void {
+        if (markdown.options.breaks === preserveLineBreaks) return;
+        markdown.set({breaks: preserveLineBreaks});
+        if (!previewHost.hidden) markDirty();
+    }
+
     /** A dirty preview is still visible and therefore considered active. */
     function isActive(): boolean {
         return state !== "off";
@@ -222,5 +232,5 @@ export function createMarkdownPreviewFeature(opts: MarkdownPreviewOptions): Mark
     editorHost.hidden = false;
     updateButton();
 
-    return {toggle, close, markDirty, isActive, dispatchToDestination};
+    return {toggle, close, markDirty, setPreserveLineBreaks, isActive, dispatchToDestination};
 }

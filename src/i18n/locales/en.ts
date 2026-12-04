@@ -87,6 +87,7 @@ export const en = {
         overwriteOutput: "Overwrite Existing Output Files (Batch Mode)",
         autoDetectCjkEncoding: "Auto-detect Legacy CJK Encoding for Plain Text (Batch Mode)",
         enableEditorLog: "Enable Editor Log",
+        preserveMarkdownLineBreaks: "Preserve Single Line Breaks (Markdown)",
         uiLanguage: "UI Language",
         uiLanguageEnglish: "English",
         uiLanguageHans: "简体中文",

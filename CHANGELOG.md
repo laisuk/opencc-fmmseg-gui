@@ -9,6 +9,18 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ## \[0.13.3] - Unreleased
 
+### Added
+
+- Add three-state preview with manual refresh and dirty tracking
+- Support Markdown and plain-text source previews
+- Preserve destination editor state during preview
+- Integrate preview lifecycle with conversion and editor actions
+- Handle asynchronous destination results safely
+- Add theme-aware styling and localized preview tooltips
+- Preserve raw editor text for copy and save operations
+- virtualize plain-text preview using CodeMirror
+- Added a default-on Markdown preview setting to preserve single line breaks.
+
 ### Security
 
 - Vendored the hardened ZIP 3.0.0 module from local opencc-rs for Office/EPUB conversion, format detection, and text

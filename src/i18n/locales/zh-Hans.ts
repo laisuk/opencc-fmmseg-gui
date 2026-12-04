@@ -95,6 +95,7 @@ export const zhHans = {
         overwriteOutput: "覆盖现有输出文件（批量模式）",
         autoDetectCjkEncoding: "自动检测纯文本的旧式 CJK 编码（批量模式）",
         enableEditorLog: "启用编辑器日志",
+        preserveMarkdownLineBreaks: "保留单一换行（Markdown）",
         uiLanguage: "UI Language（界面语言）",
         uiLanguageEnglish: "English",
         uiLanguageHans: "简体中文",

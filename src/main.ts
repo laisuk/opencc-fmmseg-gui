@@ -179,6 +179,7 @@ function createApp() {
         getDestinationEditor: () => editorRight,
 
         isMarkdown: () => isMarkdownFile(currentOpenFilename),
+        preserveLineBreaks: getAppSettings().preserveMarkdownLineBreaks,
 
         getLabels: () => {
             const {buttons} = getLocale();
@@ -1107,6 +1108,9 @@ function createApp() {
             return handleValidateDialogQuotes(getOutputText, editorRight);
         });
         btnSourcePreview.addEventListener("click", preview.toggle);
+        mustGetEl<HTMLInputElement>("cbPreserveMarkdownLineBreaks").addEventListener("change", () => {
+            preview.setPreserveLineBreaks(getAppSettings().preserveMarkdownLineBreaks);
+        });
         btnDeTofu.addEventListener("click", handleDeTofu);   // ⭐ NEW
         btnClearSource.addEventListener("click", handleClearSource);
         btnClearDestination.addEventListener("click", handleClearDestination);

@@ -12,6 +12,7 @@ export type AppSettingsSnapshot = {
     overwriteOutput: boolean;
     autoDetectCjkEncoding: boolean;
     enableEditorLog: boolean;
+    preserveMarkdownLineBreaks: boolean;
     punctuation: boolean;
     customHeadingRegexText: string;
     customHeadingRegex: string | null;
@@ -29,6 +30,7 @@ type SettingsElements = {
     cbOverwriteOutput: HTMLInputElement;
     cbAutoDetectCjkEncoding: HTMLInputElement;
     cbEnableEditorLog: HTMLInputElement;
+    cbPreserveMarkdownLineBreaks: HTMLInputElement;
     cbPunctuation: HTMLInputElement;
     tbHeadingRegex: HTMLInputElement | null;
     headingRegexStatus: HTMLSpanElement | null;
@@ -47,6 +49,7 @@ const STORAGE_KEYS = {
     overwriteOutput: "cbOverwriteOutput",
     autoDetectCjkEncoding: "cbAutoDetectCjkEncoding",
     enableEditorLog: "cbEnableEditorLog",
+    preserveMarkdownLineBreaks: "cbPreserveMarkdownLineBreaks",
     punctuation: "cbPunctuation",
     customHeadingRegex: "custom_heading_regex",
     deTofuLevel: "deToFuLevel",
@@ -66,6 +69,7 @@ const state = {
     overwriteOutput: true,
     autoDetectCjkEncoding: false,
     enableEditorLog: true,
+    preserveMarkdownLineBreaks: true,
     punctuation: true,
     customHeadingRegexText: "",
     customHeadingRegexRe: null as RegExp | null,
@@ -110,6 +114,7 @@ function syncStateFromCheckboxes(): void {
     state.overwriteOutput = elements.cbOverwriteOutput.checked;
     state.autoDetectCjkEncoding = elements.cbAutoDetectCjkEncoding.checked;
     state.enableEditorLog = elements.cbEnableEditorLog.checked;
+    state.preserveMarkdownLineBreaks = elements.cbPreserveMarkdownLineBreaks.checked;
     state.punctuation = elements.cbPunctuation.checked;
 }
 
@@ -124,6 +129,7 @@ function applyStateToCheckboxes(): void {
     elements.cbOverwriteOutput.checked = state.overwriteOutput;
     elements.cbAutoDetectCjkEncoding.checked = state.autoDetectCjkEncoding;
     elements.cbEnableEditorLog.checked = state.enableEditorLog;
+    elements.cbPreserveMarkdownLineBreaks.checked = state.preserveMarkdownLineBreaks;
     elements.cbPunctuation.checked = state.punctuation;
 }
 
@@ -137,6 +143,7 @@ function persistCheckboxState(): void {
     localStorage.setItem(STORAGE_KEYS.overwriteOutput, String(state.overwriteOutput));
     localStorage.setItem(STORAGE_KEYS.autoDetectCjkEncoding, String(state.autoDetectCjkEncoding));
     localStorage.setItem(STORAGE_KEYS.enableEditorLog, String(state.enableEditorLog));
+    localStorage.setItem(STORAGE_KEYS.preserveMarkdownLineBreaks, String(state.preserveMarkdownLineBreaks));
     localStorage.setItem(STORAGE_KEYS.punctuation, String(state.punctuation));
 }
 
@@ -211,6 +218,7 @@ export function initAppSettings(): void {
         cbOverwriteOutput: mustGetEl<HTMLInputElement>("cbOverwriteOutput"),
         cbAutoDetectCjkEncoding: mustGetEl<HTMLInputElement>("cbAutoDetectCjkEncoding"),
         cbEnableEditorLog: mustGetEl<HTMLInputElement>("cbEnableEditorLog"),
+        cbPreserveMarkdownLineBreaks: mustGetEl<HTMLInputElement>("cbPreserveMarkdownLineBreaks"),
         cbPunctuation: mustGetEl<HTMLInputElement>("cb_punctuation"),
         tbHeadingRegex: document.getElementById("tbHeadingRegex") as HTMLInputElement | null,
         headingRegexStatus: document.getElementById("headingRegexStatus") as HTMLSpanElement | null,
@@ -228,6 +236,7 @@ export function initAppSettings(): void {
     state.overwriteOutput = readBoolean(STORAGE_KEYS.overwriteOutput, true);
     state.autoDetectCjkEncoding = readBoolean(STORAGE_KEYS.autoDetectCjkEncoding, false);
     state.enableEditorLog = readBoolean(STORAGE_KEYS.enableEditorLog, true);
+    state.preserveMarkdownLineBreaks = readBoolean(STORAGE_KEYS.preserveMarkdownLineBreaks, true);
     state.punctuation = readBoolean(STORAGE_KEYS.punctuation, true);
 
     applyStateToCheckboxes();
@@ -242,6 +251,7 @@ export function initAppSettings(): void {
         elements.cbOverwriteOutput,
         elements.cbAutoDetectCjkEncoding,
         elements.cbEnableEditorLog,
+        elements.cbPreserveMarkdownLineBreaks,
         elements.cbPunctuation,
     ].forEach((cb) => {
         cb.addEventListener("change", () => {
@@ -305,6 +315,7 @@ export function getAppSettings(): AppSettingsSnapshot {
         overwriteOutput: state.overwriteOutput,
         autoDetectCjkEncoding: state.autoDetectCjkEncoding,
         enableEditorLog: state.enableEditorLog,
+        preserveMarkdownLineBreaks: state.preserveMarkdownLineBreaks,
         punctuation: state.punctuation,
         customHeadingRegexText: state.customHeadingRegexText,
         customHeadingRegex: getCustomHeadingRegex(),
