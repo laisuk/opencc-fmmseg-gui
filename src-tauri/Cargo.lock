@@ -2671,7 +2671,7 @@ dependencies = [
 [[package]]
 name = "opencc-fmmseg"
 version = "0.13.3"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#cbaebc263976a369fff49ed5a852926d654b5e77"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#d5ec972f5e7e5357a69033dcd070a4205a7a93be"
 dependencies = [
  "rayon",
  "rayon-core",
@@ -2805,7 +2805,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 [[package]]
 name = "pdfium-helper"
 version = "0.1.8"
-source = "git+https://github.com/laisuk/pdfium-helper#815afed1290c962a297d32196e580100366e2d3e"
+source = "git+https://github.com/laisuk/pdfium-helper#69db1eb2847450ef4a13207f9b23f0f92ee8858e"
 dependencies = [
  "anyhow",
  "libloading 0.8.9",
