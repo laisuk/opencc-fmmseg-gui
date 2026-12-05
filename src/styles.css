@@ -819,6 +819,30 @@ textarea {
     text-decoration: underline;
 }
 
+.source-preview-content pre {
+    padding: 12px 16px;
+    background: rgba(128, 128, 128, 0.10);
+    border: 1px solid var(--stroke);
+    border-radius: var(--r-md);
+    overflow-x: auto;
+    line-height: 1.5;
+}
+
+.source-preview-content code {
+    font-family: var(--font-mono), monospace;
+}
+
+.source-preview-content :not(pre) > code {
+    background: rgba(128, 128, 128, 0.15);
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+
+.source-preview-content pre code {
+    background: transparent;
+    padding: 0;
+}
+
 #source-preview[data-state="active"] {
     color: var(--accent);
     border-color: var(--accent);
