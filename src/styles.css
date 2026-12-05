@@ -88,6 +88,9 @@
     /* Dropdown arrow */
     --ctl-arrow-down-1: linear-gradient(45deg, transparent 50%, rgba(255, 255, 255, 0.8) 50%);
     --ctl-arrow-down-2: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 50%, transparent 50%);
+
+    --markdown-link: #2563eb;
+    --markdown-link-hover: #1d4ed8;
 }
 
 /* Manual light + system light share the same token values. */
@@ -127,6 +130,8 @@
 
 :root[data-theme="dark"] {
     color-scheme: dark;
+    --markdown-link: #8ab4f8;
+    --markdown-link-hover: #b8d4ff;
 }
 
 :root[data-theme="dark"] .cm-selectionBackground,
@@ -801,6 +806,17 @@ textarea {
 
 .source-preview-content > :last-child {
     margin-bottom: 0;
+}
+
+.source-preview-content a,
+.source-preview-content a:visited {
+    color: var(--markdown-link, #8ab4f8);
+    text-decoration: none;
+}
+
+.source-preview-content a:hover {
+    color: var(--markdown-link-hover, #b8d4ff);
+    text-decoration: underline;
 }
 
 #source-preview[data-state="active"] {
