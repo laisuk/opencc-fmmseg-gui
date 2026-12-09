@@ -22,6 +22,15 @@ jobs:
             rust_toolchain: stable
 
           # -------------------------
+          # Windows (ARM64)
+          # -------------------------
+          - name: windows-arm64
+            os: windows-11-arm
+            platform: windows
+            arch: arm64
+            rust_toolchain: stable
+
+          # -------------------------
           # Linux (x64)
           # -------------------------
           - name: linux-x64
@@ -67,12 +76,24 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+          architecture: ${{ matrix.arch }}
           cache: npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: ${{ matrix.rust_toolchain }}
+
+      - name: Verify native Windows ARM64 environment
+        if: matrix.platform == 'windows' && matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          if ((node -p "process.arch") -ne "arm64") {
+            throw "Expected native ARM64 Node.js"
+          }
+          if ((rustc -vV | Out-String) -notmatch "host: aarch64-pc-windows-msvc") {
+            throw "Expected native ARM64 Rust toolchain"
+          }
 
       - name: Cache Rust
         uses: Swatinem/rust-cache@v2
@@ -98,10 +119,16 @@ jobs:
             librsvg2-dev \
             xdg-utils
 
+      - name: Build Tauri app (Windows ARM64 portable)
+        if: matrix.platform == 'windows' && matrix.arch == 'arm64'
+        run: npx tauri build --no-bundle
+
       - name: Build Tauri app
+        if: matrix.platform != 'windows' || matrix.arch != 'arm64'
         run: npx tauri build
 
-      - name: Collect artifacts
+      - name: Collect Linux and macOS artifacts
+        if: matrix.platform != 'windows'
         shell: bash
         run: |
           mkdir -p release
@@ -115,20 +142,6 @@ jobs:
           fi
 
           # -------------------------
-          # Windows
-          # -------------------------
-          if [[ "${{ matrix.platform }}" == "windows" ]]; then
-          cp src-tauri/target/release/bundle/nsis/*.exe release/ || true
-          cp src-tauri/target/release/bundle/msi/*.msi release/ || true
-        
-          cp src-tauri/target/release/opencc-fmmseg-gui.exe release/ || true
-        
-          powershell -Command "Compress-Archive -Path release/opencc-fmmseg-gui.exe -DestinationPath release/opencc-fmmseg-gui-${{ github.ref_name }}-windows-${{ matrix.arch }}-portable.zip"
-        
-          rm -f release/opencc-fmmseg-gui.exe
-          fi
-
-          # -------------------------
           # macOS
           # -------------------------
           if [[ "${{ matrix.platform }}" == "macos" ]]; then
@@ -139,6 +152,22 @@ jobs:
             zip -r "$ZIP_PATH" opencc-fmmseg-gui.app
             cd "$GITHUB_WORKSPACE"
           fi
+
+      - name: Collect Windows artifacts
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+
+          if ("${{ matrix.arch }}" -eq "x64") {
+            Copy-Item src-tauri/target/release/bundle/nsis/*.exe release/ -ErrorAction Stop
+            Copy-Item src-tauri/target/release/bundle/msi/*.msi release/ -ErrorAction Stop
+          }
+
+          Compress-Archive `
+            -Path src-tauri/target/release/opencc-fmmseg-gui.exe `
+            -DestinationPath release/opencc-fmmseg-gui-${{ github.ref_name }}-windows-${{ matrix.arch }}-portable.zip `
+            -Force
 
       - name: Upload collected artifacts
         uses: actions/upload-artifact@v7
