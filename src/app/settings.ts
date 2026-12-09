@@ -67,7 +67,7 @@ const state = {
     autoReflow: false,
     ignoreUntrustedPdfText: false,
     overwriteOutput: true,
-    autoDetectCjkEncoding: false,
+    autoDetectCjkEncoding: true,
     enableEditorLog: true,
     preserveMarkdownLineBreaks: true,
     punctuation: true,
@@ -234,7 +234,7 @@ export function initAppSettings(): void {
     state.autoReflow = readBoolean(STORAGE_KEYS.autoReflow, false);
     state.ignoreUntrustedPdfText = readBoolean(STORAGE_KEYS.ignoreUntrustedPdfText, false);
     state.overwriteOutput = readBoolean(STORAGE_KEYS.overwriteOutput, true);
-    state.autoDetectCjkEncoding = readBoolean(STORAGE_KEYS.autoDetectCjkEncoding, false);
+    state.autoDetectCjkEncoding = readBoolean(STORAGE_KEYS.autoDetectCjkEncoding, true);
     state.enableEditorLog = readBoolean(STORAGE_KEYS.enableEditorLog, true);
     state.preserveMarkdownLineBreaks = readBoolean(STORAGE_KEYS.preserveMarkdownLineBreaks, true);
     state.punctuation = readBoolean(STORAGE_KEYS.punctuation, true);
