@@ -7,7 +7,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[0.13.3] - Unreleased
+## \[0.13.3] - 2026-12-10
 
 ### Added
 
@@ -35,6 +35,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
   configured resets the current converter to the default base dictionary.
 - Extended auto-detect CJK text encoding detection with Shift-Jis.
 - Optimized font placeholder restoration during Office and EPUB document conversion.
+- Update core converter to `opencc-fmmseg` v0.13.3.
 
 ---
 
