@@ -1,0 +1,76 @@
+
+name: Build Windows ARM64 Artifact
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows ARM64
+    runs-on: windows-11-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          architecture: arm64
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      - name: Verify native ARM64 environment
+        shell: pwsh
+        run: |
+          node -p "process.arch"
+          rustc -vV
+          cargo -V
+
+          if ((node -p "process.arch") -ne "arm64") {
+            throw "Expected native ARM64 Node.js"
+          }
+
+          if ((rustc -vV | Out-String) -notmatch "host: aarch64-pc-windows-msvc") {
+            throw "Expected native ARM64 Rust toolchain"
+          }
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Rust tests
+        working-directory: ./src-tauri
+        run: cargo test --locked
+
+      - name: Build Tauri app (portable)
+        run: npx tauri build --no-bundle
+
+      - name: Collect portable artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release
+
+          Compress-Archive `
+            -Path src-tauri/target/release/opencc-fmmseg-gui.exe `
+            -DestinationPath release/opencc-fmmseg-gui-windows-arm64-portable.zip `
+            -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: opencc-fmmseg-gui-windows-arm64
+          path: release/*.zip
+          if-no-files-found: error
