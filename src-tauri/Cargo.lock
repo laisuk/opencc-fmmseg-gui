@@ -2636,7 +2636,7 @@ dependencies = [
 [[package]]
 name = "opencc-fmmseg"
 version = "0.13.4"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#d8e796e7be7445ace3febd9fa0fa807aa5685cb3"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#6e41ca450098e15f4c99b3e611bd7d8ebd60a47c"
 dependencies = [
  "rayon",
  "regex",
