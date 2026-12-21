@@ -680,7 +680,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.3",
+ "syn 2.0.117",
 ]
 
 [[package]]
@@ -2769,7 +2769,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 [[package]]
 name = "pdfium-helper"
 version = "0.1.8"
-source = "git+https://github.com/laisuk/pdfium-helper#7b0133e19087ebb371d7102b88535eb55c404934"
+source = "git+https://github.com/laisuk/pdfium-helper#9529aaadf4eb453ef2bf4d68dfefe2b439cb807a"
 dependencies = [
  "anyhow",
  "libloading 0.8.9",
