@@ -680,7 +680,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.3",
+ "syn 2.0.117",
 ]
 
 [[package]]
@@ -2636,7 +2636,7 @@ dependencies = [
 [[package]]
 name = "opencc-fmmseg"
 version = "0.13.4"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#6e41ca450098e15f4c99b3e611bd7d8ebd60a47c"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#4f91bc05001938561b6d479ffbb03c2863febbc1"
 dependencies = [
  "rayon",
  "regex",
@@ -2769,7 +2769,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 [[package]]
 name = "pdfium-helper"
 version = "0.1.8"
-source = "git+https://github.com/laisuk/pdfium-helper#9529aaadf4eb453ef2bf4d68dfefe2b439cb807a"
+source = "git+https://github.com/laisuk/pdfium-helper#76fa642565f6ba978316f345f83f59a5b428b5e4"
 dependencies = [
  "anyhow",
  "libloading 0.8.9",
@@ -4187,7 +4187,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.2",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
