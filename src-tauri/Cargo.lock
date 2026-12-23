@@ -680,7 +680,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.117",
+ "syn 3.0.3",
 ]
 
 [[package]]
@@ -2636,7 +2636,7 @@ dependencies = [
 [[package]]
 name = "opencc-fmmseg"
 version = "0.13.4"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#15cefb97f40e7f8fb260a0b5d44d67d62cf1e92a"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#b97890be70eece99a543cc7737ecaf26bcc00d5e"
 dependencies = [
  "rayon",
  "regex",
