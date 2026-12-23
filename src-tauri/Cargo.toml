@@ -37,7 +37,7 @@ regex = "1.13"
 crc32fast = "1.5"
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 # Keep the compatible range so Tauri's support crates can share the locked version.
-indexmap = "2.14"
+indexmap = "2.15"
 memchr = "2.8"
 #pdfium-helper = {path="../../pdfium-helper", features = ["pdfium-embed"] }
 pdfium-helper = { git = "https://github.com/laisuk/pdfium-helper", features = ["pdfium-embed"] }
