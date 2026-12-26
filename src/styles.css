@@ -907,6 +907,7 @@ textarea {
 }
 
 .panel-actions-left {
+    min-width: 0;
     display: flex;
     gap: 10px;
     align-items: center;
@@ -958,15 +959,22 @@ textarea {
     transform: scale(1.05);
 }
 
+.panel-actions > button,
+.panel-actions-left > button {
+    flex-shrink: 0;
+}
+
 .file-menu-wrap {
     position: relative;
     display: inline-flex;
+    min-width: 0;
 }
 
 .btn-current-file {
+    box-sizing: border-box;
+    min-width: 0;
     max-width: 200px;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 

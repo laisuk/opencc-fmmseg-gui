@@ -359,6 +359,54 @@ function createApp() {
         updateBatchCount();
     }
 
+    // Use browser layout for font fallback, glyph rounding and letter spacing.
+    const fileMeasure = document.createElement("span");
+    fileMeasure.style.cssText = "position: fixed; visibility: hidden; white-space: nowrap; width: max-content; left: 0; top: 0";
+    document.body.append(fileMeasure);
+    let filename = "";
+    let fileButtonInset = 0;
+    let fullWidth = 0;
+
+    function measureFilename(text: string): number {
+        fileMeasure.textContent = text;
+        return fileMeasure.getBoundingClientRect().width;
+    }
+
+    function fitFilename(width: number): string {
+        const fits = (text: string) => measureFilename(text) <= width;
+        if (fullWidth <= width) return filename;
+        if (!fits("…")) return "";
+
+        const chars = Array.from(filename);
+        const dot = chars.lastIndexOf(".");
+        const extension = dot > 0 ? chars.length - dot : 0;
+        // Reserve the extension and a leading character, then grow both ends.
+        let head = 1;
+        let tail = Math.max(1, extension);
+        const label = (left: number, right: number) =>
+            chars.slice(0, left).join("") + "…" + chars.slice(-right).join("");
+        while (tail > 1 && !fits(label(head, tail))) tail--;
+        if (!fits(label(head, tail))) return fits(chars[0] + "…") ? chars[0] + "…" : "…";
+
+        while (head + tail < chars.length - 1) {
+            const moreHead = fits(label(head + 1, tail));
+            const moreTail = fits(label(head, tail + 1));
+            if (moreHead && (head <= tail || !moreTail)) head++;
+            else if (moreTail) tail++;
+            else break;
+        }
+        return label(head, tail);
+    }
+
+    function updateFileLabel() {
+        if (btnCurrentFile.hidden) return;
+        const width = btnCurrentFile.getBoundingClientRect().width - fileButtonInset;
+        const label = fitFilename(width);
+        if (btnCurrentFile.textContent !== label) btnCurrentFile.textContent = label;
+    }
+
+    new ResizeObserver(updateFileLabel).observe(btnCurrentFile);
+
     function setCurrentOpenFile(path: string) {
         if (isMarkdownFile(currentOpenFilename) !== isMarkdownFile(path)) {
             preview.markDirty();
@@ -366,6 +414,8 @@ function createApp() {
 
         if (!path || isOpenXmlOrPdf(path)) {
             currentOpenFilename = "";
+            filename = "";
+            btnCurrentFile.style.removeProperty("width");
             btnCurrentFile.textContent = "";
             btnCurrentFile.title = "";
             btnCurrentFile.hidden = true;
@@ -374,9 +424,19 @@ function createApp() {
         }
 
         currentOpenFilename = path;
-        btnCurrentFile.textContent = path.split(/[\\/]/).pop() ?? path;
+        filename = path.split(/[\\/]/).pop() ?? path;
         btnCurrentFile.title = path;
         btnCurrentFile.hidden = false;
+
+        const style = getComputedStyle(btnCurrentFile);
+        fileMeasure.style.font = style.font;
+        fileMeasure.style.letterSpacing = style.letterSpacing;
+        fullWidth = measureFilename(filename);
+        fileButtonInset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+            + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+        // Keep the flex basis independent of the abbreviated label.
+        btnCurrentFile.style.width = `${Math.ceil(fullWidth + fileButtonInset)}px`;
+        updateFileLabel();
     }
 
     function isOpenXmlOrPdf(path: string): boolean {
