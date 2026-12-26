@@ -2636,7 +2636,7 @@ dependencies = [
 [[package]]
 name = "opencc-fmmseg"
 version = "0.13.4"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#42af569da8e8eac3b4f50c6f24cd5b2742adcdd2"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#7c1af3cafd3092a27328337191ae475e012b2824"
 dependencies = [
  "rayon",
  "regex",
@@ -4187,7 +4187,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.2",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
