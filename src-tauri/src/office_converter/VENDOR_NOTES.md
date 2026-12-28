@@ -77,3 +77,19 @@ updating. Removal from `Cargo.lock` alone is not proof an advisory is resolved.
 
 No interactive GUI, installer bundling, cross-platform runtime, or large
 real-world Office/EPUB corpus testing was run during this port.
+
+## DEFLATE encoder reuse
+
+Ported from opencc-fmmseg 4743864 with flate2 1.2.0 and rust_backend.
+Each writer caches one reset raw encoder. Reset finishes the entry before
+size accounting and detaches the output. Only the same level reuses the
+encoder. Stored entries may intervene. Decoders remain per entry.
+Regression tests compare fresh streams and cover level changes, Stored
+gaps, reverse reads, aborted writes and empty entries.
+
+### ZIP finalization errors
+
+Adapted the opencc-office cleanup fix from opencc_fmmgpu. Both consuming
+finish methods detach the output even on failure. Memory and file conversions
+use finish_after to discard partial archives on error. Tests count directory
+write attempts, check error propagation and verify implicit finalization.

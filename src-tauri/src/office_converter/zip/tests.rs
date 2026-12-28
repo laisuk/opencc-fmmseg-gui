@@ -223,3 +223,130 @@ fn zip64_size_mismatch_and_duplicate_names_are_rejected() {
         .to_string()
         .contains("Overlapping"));
 }
+
+#[test]
+fn independent_deflate_streams_match_fresh_encoders() {
+    let payload = b"repeated text and dictionary history".repeat(2500);
+    let levels = [Some(6), Some(6), None, Some(6), Some(1), Some(1), Some(9)];
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (i, level) in levels.iter().enumerate() {
+        let method = if level.is_some() {
+            CompressionMethod::Deflated
+        } else {
+            CompressionMethod::Stored
+        };
+        writer
+            .start_file(
+                i.to_string(),
+                SimpleFileOptions::default()
+                    .compression_method(method)
+                    .compression_level(*level),
+            )
+            .unwrap();
+        writer.write_all(&payload).unwrap();
+    }
+    let mut archive = ZipArchive::new(writer.finish().unwrap()).unwrap();
+    for (i, level) in levels.into_iter().enumerate().rev() {
+        if let Some(level) = level {
+            let mut fresh = flate2::write::DeflateEncoder::new(
+                Vec::new(),
+                flate2::Compression::new(level as u32),
+            );
+            fresh.write_all(&payload).unwrap();
+            let mut raw = Vec::new();
+            archive
+                .by_index_raw(i)
+                .unwrap()
+                .read_to_end(&mut raw)
+                .unwrap();
+            assert_eq!(raw, fresh.finish().unwrap());
+        }
+        let mut decoded = Vec::new();
+        archive
+            .by_index(i)
+            .unwrap()
+            .read_to_end(&mut decoded)
+            .unwrap();
+        assert_eq!(decoded, payload);
+    }
+}
+
+#[test]
+fn empty_and_aborted_deflate_entries_do_not_leak_history() {
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    writer.start_file("discard", options).unwrap();
+    writer.write_all(b"discard me").unwrap();
+    writer.abort_file().unwrap();
+    writer.start_file("empty", options).unwrap();
+    writer.start_file("last", options).unwrap();
+    writer.write_all(b"last").unwrap();
+    let mut archive = ZipArchive::new(writer.finish().unwrap()).unwrap();
+    assert_eq!(archive.len(), 2);
+    for (name, expected) in [("empty", ""), ("last", "last")] {
+        let mut text = String::new();
+        archive
+            .by_name(name)
+            .unwrap()
+            .read_to_string(&mut text)
+            .unwrap();
+        assert_eq!(text, expected);
+    }
+}
+
+#[test]
+fn failed_conversion_and_finish_do_not_retry_directory_writes() {
+    use std::io::{self, Seek, SeekFrom};
+
+    #[derive(Debug, Default)]
+    struct RejectWrites(usize);
+
+    impl Read for RejectWrites {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Ok(0)
+        }
+    }
+
+    impl Seek for RejectWrites {
+        fn seek(&mut self, _: SeekFrom) -> io::Result<u64> {
+            Ok(0)
+        }
+    }
+
+    impl Write for RejectWrites {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.0 += 1;
+            Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "directory write",
+            ))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut sink = RejectWrites::default();
+    let failure = io::Error::new(io::ErrorKind::InvalidData, "conversion stopped");
+    let error = ZipWriter::new(&mut sink)
+        .finish_after(Err::<(), _>(failure))
+        .unwrap_err();
+    assert_eq!(error.to_string(), "conversion stopped");
+    assert_eq!(sink.0, 0);
+
+    let error = ZipWriter::new(&mut sink).finish_after(Ok(())).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(error.to_string(), "directory write");
+    assert_eq!(sink.0, 1);
+
+    assert!(ZipWriter::new(&mut sink).finish_into_readable().is_err());
+    assert_eq!(sink.0, 2);
+}
+
+#[test]
+fn implicit_finalization_still_writes_a_readable_directory() {
+    let mut output = Cursor::new(Vec::new());
+    drop(ZipWriter::new(&mut output));
+    assert!(ZipArchive::new(output).unwrap().is_empty());
+}
