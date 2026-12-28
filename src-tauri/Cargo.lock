@@ -2775,7 +2775,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 [[package]]
 name = "pdfium-helper"
 version = "0.1.8"
-source = "git+https://github.com/laisuk/pdfium-helper#4d27421b9beffa227d5ae802578a50535f609c9f"
+source = "git+https://github.com/laisuk/pdfium-helper#970e50892680867c0dd752695d54f8841cf2e0b2"
 dependencies = [
  "anyhow",
  "libloading 0.8.9",
